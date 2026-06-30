@@ -1,0 +1,12 @@
+{
+  "name": "db-architect",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AI Database Architect — describe your app, get production schemas",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev":   "node --watch server/index.js",
+    "test":  "node --test tests/*.test.js"
+  },
+  "engines": { "node": ">=22.5.0" }
+}

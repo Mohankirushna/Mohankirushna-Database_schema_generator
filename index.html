@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Database Architect</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<!-- ░░ TOP BAR ░░ -->
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">⌘</span>
+    <div>
+      <strong>AI Database Architect</strong>
+      <small>Describe in English · design visually · export production schemas</small>
+    </div>
+  </div>
+  <div class="topbar-center">
+    <div class="stats">
+      <span><b id="stat-tables">0</b> tables</span>
+      <span><b id="stat-rels">0</b> relations</span>
+    </div>
+    <select id="sample-select" class="select" title="Load a sample">
+      <option value="">Load sample…</option>
+      <option value="ecommerce">E-commerce</option>
+      <option value="blog">Blog</option>
+    </select>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn-icon" id="btn-undo"     title="Undo (Ctrl+Z)"     disabled>↶</button>
+    <button class="btn-icon" id="btn-redo"     title="Redo (Ctrl+Y)"     disabled>↷</button>
+    <button class="btn-icon" id="btn-snapshot" title="Save version">⎘</button>
+    <button class="btn-icon" id="btn-reset"    title="Reset schema">⟲</button>
+    <div class="topbar-sep"></div>
+    <button class="btn-icon" id="btn-projects" title="Projects">📁</button>
+    <button class="btn-icon" id="btn-linter"   title="Schema Lint" style="position:relative">
+      🔍 <span id="lint-badge" class="lint-badge ok">✓</span>
+    </button>
+    <button class="btn-icon" id="btn-upload"   title="Import SQL file">⬆</button>
+    <button class="btn-icon" id="btn-export-zip" title="Export all schemas">⬇</button>
+    <button class="btn-icon" id="btn-sim"      title="Performance Simulator">📊</button>
+    <div class="topbar-sep"></div>
+    <span class="pill pill-demo" id="provider-pill">Offline demo</span>
+    <button class="btn-ghost" id="btn-settings">⚙ Settings</button>
+  </div>
+</header>
+
+<!-- ░░ PROMPT BAR ░░ -->
+<section class="promptbar">
+  <div class="prompt-row">
+    <textarea id="prompt-input" rows="1"
+      placeholder="Describe your app… e.g. "An e-commerce app where users buy products. Each order has many items. Users review products." (⌘/Ctrl+Enter)"></textarea>
+    <button class="btn-primary" id="btn-generate">Generate</button>
+  </div>
+  <div class="chips" id="example-chips"></div>
+</section>
+
+<!-- ░░ SIDEBARS ░░ -->
+
+<!-- Projects sidebar -->
+<div class="sidebar" id="projects-sidebar">
+  <div class="sidebar-head">
+    <span>Projects</span>
+    <button class="btn-icon" onclick="document.getElementById('projects-sidebar').classList.remove('open')">×</button>
+  </div>
+  <div class="sidebar-body">
+    <div class="proj-name-row">
+      <input id="proj-name" class="proj-name-inp" placeholder="Project name…" />
+      <button class="btn-primary" id="btn-save-project">Save</button>
+    </div>
+    <button class="btn-ghost full-width" id="btn-new-project">+ New project</button>
+    <div id="projects-panel" class="projects-panel">
+      <div id="proj-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Linter sidebar -->
+<div class="sidebar" id="lint-sidebar">
+  <div class="sidebar-head">
+    <span>Schema Linter</span>
+    <button class="btn-icon" onclick="document.getElementById('lint-sidebar').classList.remove('open')">×</button>
+  </div>
+  <div class="sidebar-body">
+    <div id="lint-panel" class="lint-panel"></div>
+  </div>
+</div>
+
+<!-- Upload sidebar -->
+<div class="sidebar" id="upload-sidebar">
+  <div class="sidebar-head">
+    <span>Import SQL</span>
+    <button class="btn-icon" onclick="document.getElementById('upload-sidebar').classList.remove('open')">×</button>
+  </div>
+  <div class="sidebar-body">
+    <p class="sidebar-note">Upload a <code>.sql</code> DDL file to reverse-engineer it into a visual diagram.</p>
+    <div class="upload-zone" id="upload-zone">
+      <div class="upload-icon">⬆</div>
+      <div>Click or drag a <code>.sql</code> file here</div>
+      <small>Max 2 MB · PostgreSQL / MySQL / SQLite</small>
+    </div>
+    <input type="file" id="upload-file" accept=".sql" style="display:none" />
+  </div>
+</div>
+
+<!-- ░░ WORKSPACE ░░ -->
+<main class="workspace">
+  <!-- canvas column -->
+  <section class="canvas-col">
+    <div class="panel-label">ER Diagram <span class="hint">drag table headers · click table to edit</span></div>
+    <div class="canvas-wrap" id="canvas-wrap">
+      <div class="canvas" id="canvas">
+        <svg id="rel-svg" class="rel-svg"></svg>
+      </div>
+    </div>
+    <div class="inspector-panel">
+      <div class="panel-label">Inspector <span class="hint">edit selected table</span></div>
+      <div id="inspector" class="inspector"></div>
+    </div>
+  </section>
+
+  <!-- side column: output + chat -->
+  <aside class="side-col">
+    <section class="output">
+      <div class="panel-label">Output <span class="hint">always synced · 13 formats</span></div>
+      <div class="tabs-bar" id="tabs-bar"></div>
+      <div class="tab-body" id="tab-body"></div>
+    </section>
+    <section class="chat">
+      <div class="panel-label">AI Assistant</div>
+      <div class="chat-log" id="chat-log"></div>
+      <div class="chat-input-row">
+        <input id="chat-input" placeholder=""add coupons", "add phone to users", "normalize this"…" />
+        <button class="btn-primary" id="chat-send">Send</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<!-- Performance Simulator panel (slide-up) -->
+<div id="sim-panel" class="sim-panel"></div>
+
+<!-- ░░ SETTINGS MODAL ░░ -->
+<div class="modal" id="settings-modal">
+  <div class="modal-card" id="settings-body"></div>
+</div>
+
+<!-- ░░ WARNING MODAL ░░ -->
+<div class="modal" id="warn-modal">
+  <div class="modal-card warn-card" id="warn-body"></div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
